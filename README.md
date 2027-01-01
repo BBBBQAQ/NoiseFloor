@@ -10,6 +10,12 @@
 
 它也保留了一点旧日的仪式：拧动旋钮，让指针慢慢滑过 88 到 108，停在一个陌生的频点；按下实体键，听见一声轻响，再决定是继续听下去，还是换一个台。在一切都太快的时候，把「选台」这件小事重新还给你。
 
+## 下载
+
+安装包见 [Releases](https://github.com/BBBBQAQ/NoiseFloor/releases/latest)，或直接下载 [NoiseFloor-v1.0.0-debug.apk](https://github.com/BBBBQAQ/NoiseFloor/releases/download/v1.0.0/NoiseFloor-v1.0.0-debug.apk)。
+
+Android 8.0 及以上。此包为 debug 签名，允许「安装未知来源应用」后即可安装。
+
 ## 界面
 
 | 浅色 · 播客 | 浅色 · 调频 | 深色 · 播客 | 深色 · 调频 |
