@@ -219,7 +219,7 @@ internal fun ColumnScope.RadioDiscoverTab(
                     enabled = subscribingId == null,
                     singleLine = true,
                     textStyle = TextStyle(color = palette.inkPrimary, fontSize = 13.sp),
-                    cursorBrush = SolidColor(palette.accentSoft),
+                    cursorBrush = SolidColor(palette.accentInk),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                     modifier = Modifier.fillMaxWidth()
@@ -230,7 +230,7 @@ internal fun ColumnScope.RadioDiscoverTab(
                 modifier = Modifier
                     .height(36.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(palette.accentSoft)
+                    .background(palette.coral)
                     .clickable { runSearch() }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center
@@ -252,7 +252,7 @@ internal fun ColumnScope.RadioDiscoverTab(
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
                         .background(
-                            if (selected) palette.accentSoft.copy(alpha = 0.13f) else palette.badgeBg
+                            if (selected) palette.accentInk.copy(alpha = if (palette.isDark) 0.20f else 0.12f) else palette.badgeBg
                         )
                         .softClick(cornerRadius = 99.dp) {
                             if (subscribingId == null) {

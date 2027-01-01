@@ -27,7 +27,7 @@
     "dial_mean_lum": 43.4,
     "dial_upper_lum": 45.81,
     "key_face_lum": 43.73,
-    "coral_face_lum": 117.88,
+    "coral_face_lum": 133.81,
     "contact_shadow_lum": 20.35,
     "lamp_pool_lum": 31.63,
     "screen_lower_lum": 18.72,
@@ -84,7 +84,7 @@
     "notes_outside_lum": 94.74,
     "notes_title_max_lum": 248.78,
     "notes_title_min_lum": 46.0,
-    "notes_seg_thumb_lum": 59.26,
+    "notes_seg_thumb_lum": 131.26,
     "notes_done_min_lum": 96.37
   },
   "radio_empty": {
@@ -100,6 +100,6 @@
     "notes_outside_lum": 17.38,
     "notes_title_max_lum": 237.72,
     "notes_title_min_lum": 22.79,
-    "notes_seg_thumb_lum": 225.64
+    "notes_seg_thumb_lum": 142.93
   }
 }

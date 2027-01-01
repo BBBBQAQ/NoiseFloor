@@ -670,7 +670,7 @@ internal fun LibraryPill(
     val bg = when {
         danger && filled -> if (enabled) palette.coral else palette.coral.copy(alpha = 0.5f)
         danger -> palette.coral.copy(alpha = if (palette.isDark) 0.18f else 0.12f)
-        filled -> if (enabled) palette.accentSoft else palette.accentSoft.copy(alpha = 0.5f)
+        filled -> if (enabled) palette.coral else palette.coral.copy(alpha = 0.5f)
         highlighted -> palette.accentInk.copy(alpha = 0.12f)
         else -> palette.badgeBg
     }

@@ -92,8 +92,8 @@ internal fun ModeToggleSwitch(
     }
     val motion = remember { MotionState() }
 
-    // —— 配色：浅色档明快、深色档沉郁但保留色相；槽面整体降饱和一档，读起来更克制 ——
-    val podMid = desaturate(palette.coral, 0.16f)
+    // —— 配色：浅色档明快、深色档沉郁但保留色相；槽面在色板强调色基础上再收一点饱和，读起来更克制 ——
+    val podMid = desaturate(palette.coral, 0.10f)
     val radMid = desaturate(palette.sage, 0.16f)
     val podInk = if (dark) lerp(podMid, Color.White, 0.76f) else lerp(podMid, Color.Black, 0.40f)
     val radInk = if (dark) lerp(radMid, Color.White, 0.74f) else lerp(radMid, Color.Black, 0.48f)

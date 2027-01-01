@@ -225,8 +225,8 @@ internal fun DiscoverDetailDialog(
                         .background(
                             when {
                                 isSubscribed -> palette.badgeBg
-                                subscribing -> palette.accentSoft.copy(alpha = 0.55f)
-                                else -> palette.accentSoft
+                                subscribing -> palette.coral.copy(alpha = 0.55f)
+                                else -> palette.coral
                             }
                         )
                         .clickable(enabled = !isSubscribed && !subscribing) {

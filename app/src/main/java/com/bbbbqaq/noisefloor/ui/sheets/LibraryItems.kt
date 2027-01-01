@@ -143,7 +143,7 @@ internal fun UpdateListRow(
                 modifier = Modifier
                     .size(6.5.dp)
                     .clip(CircleShape)
-                    .background(if (unplayed) palette.accentSoft else palette.scaleDotRead)
+                    .background(if (unplayed) palette.coral else palette.scaleDotRead)
             )
             Spacer(modifier = Modifier.size(10.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -248,7 +248,7 @@ internal fun SubscriptionGridCell(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .background(palette.accentSoft)
+                                .background(palette.coral)
                         )
                     }
                 }

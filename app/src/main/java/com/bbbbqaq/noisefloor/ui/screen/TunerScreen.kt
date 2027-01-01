@@ -1967,7 +1967,7 @@ private fun CompactEmptyDeck(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(99.dp))
-                    .background(palette.accentSoft)
+                    .background(palette.coral)
                     .clickable(onClick = onDiscover)
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {

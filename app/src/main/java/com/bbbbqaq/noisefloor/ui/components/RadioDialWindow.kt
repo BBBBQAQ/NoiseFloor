@@ -762,7 +762,7 @@ fun RadioDialWindow(
                         colors = if (isRoaming) {
                             listOf(palette.inkPrimary, palette.inkSecondary, palette.inkMuted)
                         } else {
-                            listOf(Color(0xFFF98260), palette.coral, palette.coralDeep)
+                            listOf(Color(0xFFE28E72), palette.coral, palette.coralDeep)
                         },
                         startX = needleX - 1.4.dp.toPx(),
                         endX = needleX + 1.4.dp.toPx()

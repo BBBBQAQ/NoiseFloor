@@ -239,10 +239,10 @@ fun RadioDetailDialog(
                         .clip(RoundedCornerShape(99.dp))
                         .background(
                             when {
-                                isSubscribed && onPlay != null -> palette.accentSoft
+                                isSubscribed && onPlay != null -> palette.coral
                                 isSubscribed -> palette.badgeBg
-                                subscribing -> palette.accentSoft.copy(alpha = 0.55f)
-                                else -> palette.accentSoft
+                                subscribing -> palette.coral.copy(alpha = 0.55f)
+                                else -> palette.coral
                             }
                         )
                         .clickable(enabled = if (isSubscribed) onPlay != null else !subscribing) {

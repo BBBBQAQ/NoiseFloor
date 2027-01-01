@@ -131,7 +131,7 @@ fun ProgressTrack(
         if (thumbX > startX) {
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFE06C4A), palette.coral, palette.coralDeep),
+                    colors = listOf(Color(0xFFD9856A), palette.coral, palette.coralDeep),
                     startY = topY,
                     endY = topY + trackH
                 ),

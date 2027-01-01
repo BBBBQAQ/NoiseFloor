@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,8 +138,8 @@ fun ShowNotesSheet(
                 SegmentedChoices(
                     options = tabs.indices.toList(),
                     selected = tab,
-                    selectedBg = palette.inkPrimary,
-                    selectedText = palette.surfaceElev,
+                    selectedBg = palette.coral,
+                    selectedText = Color(0xFFFDFAF7),
                     label = { tabs[it] },
                     onSelect = { tab = it }
                 )
@@ -189,7 +190,7 @@ fun ShowNotesSheet(
                                         ) {
                                             Text(
                                                 text = formatTime(chapter.startSec),
-                                                color = palette.accentSoft,
+                                                color = palette.accentInk,
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
@@ -224,7 +225,7 @@ fun ShowNotesSheet(
                                             ) {
                                                 Text(
                                                     text = formatTime(bm.positionSec),
-                                                    color = palette.accentSoft,
+                                                    color = palette.accentInk,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     maxLines = 1,
@@ -286,7 +287,7 @@ fun ShowNotesSheet(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = "${ep.episodeLabel} · ${ep.title}",
-                                                    color = if (isCurrent) palette.accentSoft else palette.inkPrimary,
+                                                    color = if (isCurrent) palette.accentInk else palette.inkPrimary,
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.Medium
                                                 )

@@ -216,14 +216,14 @@ fun ShowDetailSheet(
                             modifier = Modifier
                                 .size(6.5.dp)
                                 .clip(CircleShape)
-                                .background(if (ep.isUnplayed) palette.accentSoft else palette.scaleDotRead)
+                                .background(if (ep.isUnplayed) palette.coral else palette.scaleDotRead)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = ep.title,
                                 color = when {
-                                    isCurrent -> palette.accentSoft
+                                    isCurrent -> palette.accentInk
                                     ep.isUnplayed -> palette.inkPrimary
                                     else -> palette.inkSecondary
                                 },
@@ -272,11 +272,11 @@ internal fun PodcastMark(modifier: Modifier = Modifier) {
             val h = size.height
             val stroke = (w * 0.085f).coerceAtLeast(1.5.dp.toPx())
             val center = Offset(w * 0.5f, h * 0.68f)
-            drawCircle(color = palette.accentSoft, radius = w * 0.095f, center = center)
+            drawCircle(color = palette.accentInk, radius = w * 0.095f, center = center)
             listOf(0.27f, 0.44f).forEach { ratio ->
                 val r = w * ratio
                 drawArc(
-                    color = palette.accentSoft,
+                    color = palette.accentInk,
                     startAngle = 192f,
                     sweepAngle = 156f,
                     useCenter = false,

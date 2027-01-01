@@ -716,9 +716,10 @@ object OpticalMaterialEngine {
         }
 
         val normalScale = 4.9f
-        val baseR = if (isDark) 0.87f else 0.884f
-        val baseG = if (isDark) 0.37f else 0.392f
-        val baseB = if (isDark) 0.26f else 0.258f
+        // 与 PocketPalette.coral 同步：浅色 #C8694B / 深色 #DC7450 的中饱和陶土珊瑚
+        val baseR = if (isDark) 0.863f else 0.784f
+        val baseG = if (isDark) 0.455f else 0.412f
+        val baseB = if (isDark) 0.314f else 0.294f
 
         for (y in 0 until size) {
             val yU = max(0, y - 1)
@@ -914,9 +915,9 @@ object OpticalMaterialEngine {
                 val rim = -0.034f * smoothstep(0.86f, 1.0f, r) * (0.60f + 0.40f * (1f - ndotl))
                 val shade = 0.958f + ndotl * 0.056f + fill * 0.014f + rim
                 val edgeAA = smoothstep(1.02f, 0.96f, r)
-                val rr = ((0.884f * shade + spec) * 255f).toInt().coerceIn(0, 255)
-                val gg = ((0.392f * shade + spec * 0.86f) * 255f).toInt().coerceIn(0, 255)
-                val bb = ((0.258f * shade + spec * 0.80f) * 255f).toInt().coerceIn(0, 255)
+                val rr = ((0.784f * shade + spec) * 255f).toInt().coerceIn(0, 255)
+                val gg = ((0.412f * shade + spec * 0.86f) * 255f).toInt().coerceIn(0, 255)
+                val bb = ((0.294f * shade + spec * 0.80f) * 255f).toInt().coerceIn(0, 255)
                 val aa = (edgeAA * 255f).toInt().coerceIn(0, 255)
                 pixels[idx] = packArgb(aa, rr, gg, bb)
             }
@@ -958,9 +959,9 @@ object OpticalMaterialEngine {
                 val wCast = if (totalA > 1e-4f) aCast / (aAo + aCast + 1e-4f) else 0f
                 // In light theme the cast is a warm vermilion bounce; on a dark shell that same
                 // bright tint reads as an outer glow, so dark mode uses a deep warm brown-black.
-                val warmR = if (isDark) 72f else 186f
-                val warmG = if (isDark) 42f else 82f
-                val warmB = if (isDark) 34f else 58f
+                val warmR = if (isDark) 72f else 176f
+                val warmG = if (isDark) 42f else 86f
+                val warmB = if (isDark) 34f else 62f
                 val neutralR = if (isDark) 4f else 44f
                 val neutralG = if (isDark) 5f else 34f
                 val neutralB = if (isDark) 6f else 26f
