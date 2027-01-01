@@ -1,10 +1,6 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="底噪 Noise Floor 图标">
+  <img src="docs/banner.jpg" alt="底噪 · Noise Floor — 一台装在手机里的旧收音机" width="100%">
 </p>
-
-<h1 align="center">底噪 · Noise Floor</h1>
-
-<p align="center"><em>一台装在手机里的旧收音机。</em></p>
 
 ---
 
@@ -65,7 +61,7 @@ gradle :app:assembleDebug --no-daemon
 - `app/src/main/java/com/bbbbqaq/noisefloor/ui/`：界面、材质与主题
 - `app/src/main/java/com/bbbbqaq/noisefloor/playback/`：播放服务与控制器
 - `app/src/main/java/com/bbbbqaq/noisefloor/data/`：数据库、RSS 解析、电台、下载与备份
-- `docs/`：图标与界面截图
+- `docs/`：图标、横幅与界面截图
 - `tools/visual_regression.py`：视觉回归脚本（需 1080×2160 模拟器）
 
 ## 许可证
