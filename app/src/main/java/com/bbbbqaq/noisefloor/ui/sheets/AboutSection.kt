@@ -48,11 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.ConnectException
 import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
 import java.net.URL
-import java.net.UnknownHostException
 
 /**
  * 设置页底部「关于」模块：应用图标、名称、slogan、版本号（带检测更新）与项目地址。
@@ -103,69 +100,50 @@ internal fun AboutSection() {
             }
         }
         HairlineDivider()
-        // 版本号 + 检查更新
+        // 版本号 + 检查更新：版本号与检测状态收在同一枚胶囊里，作为右侧一个整体
+        val available = update as? UpdateState.Available
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp),
+                .padding(vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(
-                    text = "版本号",
-                    color = palette.inkPrimary,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.2.sp
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = update.message(),
-                    color = if (update is UpdateState.Available) palette.accentInk else palette.inkMuted,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.5.sp,
-                    letterSpacing = 0.15.sp
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = versionName,
-                    color = palette.inkSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                val available = update as? UpdateState.Available
-                val pillLabel = when (update) {
-                    UpdateState.Checking -> "检查中…"
-                    is UpdateState.Available -> "前往下载"
-                    else -> "检查更新"
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(
-                            if (available != null) palette.coral
-                            else palette.coral.copy(alpha = if (palette.isDark) 0.22f else 0.12f)
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            if (available != null) openUrl(context, available.url) else checkForUpdate()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = pillLabel,
-                        color = if (available != null) androidx.compose.ui.graphics.Color(0xFFFDFAF7) else palette.accentInk,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
+            Text(
+                text = "版本号",
+                color = palette.inkPrimary,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.2.sp
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(
+                        if (available != null) palette.coral
+                        else palette.accentInk.copy(alpha = if (palette.isDark) 0.20f else 0.12f)
                     )
-                }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        if (available != null) openUrl(context, available.url) else checkForUpdate()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "$versionName · ${update.actionLabel()}",
+                    color = when {
+                        available != null -> androidx.compose.ui.graphics.Color(0xFFFDFAF7)
+                        update is UpdateState.Checking || update is UpdateState.UpToDate -> palette.inkSecondary
+                        else -> palette.accentInk
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.2.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
         HairlineDivider()
@@ -237,15 +215,16 @@ private sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object UpToDate : UpdateState
-    data class Available(val version: String, val url: String) : UpdateState
-    data class Failed(val reason: String) : UpdateState
+    data class Available(val url: String) : UpdateState
+    data object Failed : UpdateState
 
-    fun message(): String = when (this) {
-        Idle -> "点按右侧检查新版本"
-        Checking -> "正在检查…"
-        UpToDate -> "已是最新版本"
-        is Available -> "发现新版本 v$version，点按前往下载"
-        is Failed -> "检查失败：$reason"
+    /** 右侧文字动作的短文案（检查结果直接原位替换，不另起一行说明） */
+    fun actionLabel(): String = when (this) {
+        Idle -> "检查更新"
+        Checking -> "检查中…"
+        UpToDate -> "已是最新"
+        is Available -> "前往下载"
+        Failed -> "重试"
     }
 }
 
@@ -257,8 +236,8 @@ private fun appVersionName(context: Context): String = runCatching {
         @Suppress("DEPRECATION")
         pm.getPackageInfo(context.packageName, 0)
     }
-    info.versionName?.takeIf { it.isNotBlank() } ?: "1.0.0"
-}.getOrDefault("1.0.0")
+    info.versionName?.takeIf { it.isNotBlank() } ?: "1.0.1"
+}.getOrDefault("1.0.1")
 
 private fun checkLatestRelease(currentVersion: String): UpdateState = runCatching {
     val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
@@ -276,17 +255,11 @@ private fun checkLatestRelease(currentVersion: String): UpdateState = runCatchin
         val tag = json.optString("tag_name").trim().trimStart('v', 'V')
         val url = json.optString("html_url").ifBlank { "$PROJECT_URL/releases/latest" }
         if (tag.isBlank()) error("未找到版本信息")
-        if (compareVersions(tag, currentVersion) > 0) UpdateState.Available(tag, url) else UpdateState.UpToDate
+        if (compareVersions(tag, currentVersion) > 0) UpdateState.Available(url) else UpdateState.UpToDate
     } finally {
         conn.disconnect()
     }
-}.getOrElse { e ->
-    val reason = when (e) {
-        is UnknownHostException, is SocketTimeoutException, is ConnectException -> "网络不可用"
-        else -> e.message ?: "未知错误"
-    }
-    UpdateState.Failed(reason)
-}
+}.getOrElse { UpdateState.Failed }
 
 /** 按数值逐段比较版本号（1.10.0 > 1.9.0）；缺少的段按 0 计 */
 private fun compareVersions(a: String, b: String): Int {
