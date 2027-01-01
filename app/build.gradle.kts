@@ -1,8 +1,37 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-kapt")
 }
+
+// 正式签名：优先读环境变量（CI 用 secrets），其次读项目根目录或 ~/.pocketfm-build/keystore 下的 keystore.properties（本地）
+val releaseKeystoreProps: Properties? = run {
+    val props = Properties()
+    val file = listOf(
+        rootProject.file("keystore.properties"),
+        File(System.getProperty("user.home"), ".pocketfm-build/keystore/keystore.properties")
+    ).firstOrNull { it.isFile }
+    if (file != null) {
+        file.inputStream().use { props.load(it) }
+        props
+    } else {
+        null
+    }
+}
+
+fun signingValue(key: String, env: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() }
+        ?: releaseKeystoreProps?.getProperty(key)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "RELEASE_KEYSTORE_FILE")
+val releaseStorePassword = signingValue("storePassword", "RELEASE_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "RELEASE_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "RELEASE_KEY_PASSWORD")
+val hasReleaseKeystore = releaseStoreFile != null && File(releaseStoreFile).isFile &&
+    releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
 
 android {
     namespace = "com.bbbbqaq.noisefloor"
@@ -17,13 +46,32 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = File(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 正式包：同样走 R8 + 资源压缩，使用正式密钥签名（无密钥时退回 debug 签名并在构建日志提示）
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                println("WARNING: 未找到正式签名密钥（keystore.properties 或 RELEASE_KEYSTORE_* 环境变量），release 包将退回 debug 签名")
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             // 交付包（debug 签名，直接使用正式包名 com.bbbbqaq.noisefloor）同样走 R8 + 资源压缩：dex 由 ~30MB 压到数 MB 级
@@ -47,6 +95,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        // 离线构建环境没有 lint-gradle 缓存，跳过 release 的 lintVital 检查（不影响编译与打包）
+        checkReleaseBuilds = false
     }
 
     composeOptions {

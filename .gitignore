@@ -12,5 +12,6 @@
 *.aab
 *.jks
 *.keystore
+/keystore.properties
 HANDOFF_WORKBUDDY_v3.md
 /tools/visual_out

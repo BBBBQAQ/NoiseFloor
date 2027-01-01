@@ -12,9 +12,9 @@
 
 ## 下载
 
-安装包见 [Releases](https://github.com/BBBBQAQ/NoiseFloor/releases/latest)，或直接下载 [NoiseFloor-v1.0.0-debug.apk](https://github.com/BBBBQAQ/NoiseFloor/releases/download/v1.0.0/NoiseFloor-v1.0.0-debug.apk)。
+安装包见 [Releases](https://github.com/BBBBQAQ/NoiseFloor/releases/latest)，或直接下载 [NoiseFloor-v1.0.0.apk](https://github.com/BBBBQAQ/NoiseFloor/releases/download/v1.0.0/NoiseFloor-v1.0.0.apk)。
 
-Android 8.0 及以上。此包为 debug 签名，允许「安装未知来源应用」后即可安装。
+Android 8.0 及以上，使用正式密钥签名。若此前装过 debug 签名版本，需要先卸载再安装。
 
 ## 界面
 
@@ -54,6 +54,14 @@ gradle :app:assembleDebug --no-daemon
 ```
 
 产物位于 `app/build/outputs/apk/debug/app-debug.apk`。推送到 `main` 分支后，GitHub Actions 会自动构建并上传 `NoiseFloor-debug-apk` 构件。
+
+正式签名包：
+
+```bash
+gradle :app:assembleRelease --no-daemon
+```
+
+签名信息从项目根目录的 `keystore.properties`（或 `~/.pocketfm-build/keystore/keystore.properties`）读取，也可以用环境变量 `RELEASE_KEYSTORE_FILE`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD` 提供；未配置密钥时 release 包会退回 debug 签名。产物位于 `app/build/outputs/apk/release/app-release.apk`。
 
 ## 技术栈
 
