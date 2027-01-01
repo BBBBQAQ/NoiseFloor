@@ -95,7 +95,7 @@ internal fun AboutSection() {
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "沙沙声响，隐入人心",
+                    text = "沙沙作响，隐入人心",
                     color = palette.inkSecondary,
                     fontSize = 12.5.sp,
                     letterSpacing = 0.5.sp
