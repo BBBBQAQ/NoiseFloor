@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  深色冷启动底色：与 NoiseBackground 顶部渐变（bgTop #212429 → bgMid #1A1C20）在状态栏/
+  顶栏高度处（y≈15%）的插值 #1F2226 保持一致（原 #191B1E 偏暗 6 级，深色冷启动会先暗后亮闪一下）。
+-->
+<resources>
+    <color name="splash_background">#1F2226</color>
+</resources>

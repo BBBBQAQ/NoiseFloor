@@ -1,0 +1,105 @@
+{
+  "light_playing": {
+    "header_ink_min": 77.14,
+    "dial_mean_lum": 195.03,
+    "dial_upper_lum": 185.96,
+    "key_face_lum": 251.88,
+    "coral_face_lum": 124.18,
+    "contact_shadow_lum": 234.74,
+    "lamp_pool_sat": 0.39,
+    "lamp_pool_lum": 205.25,
+    "dial_top_edge_step": 44.21
+  },
+  "light_paused": {
+    "header_ink_min": 77.14,
+    "dial_mean_lum": 213.26,
+    "dial_upper_lum": 205.44,
+    "key_face_lum": 251.88,
+    "coral_face_lum": 124.18,
+    "contact_shadow_lum": 234.74,
+    "lamp_pool_sat": 0.19,
+    "lamp_pool_lum": 226.24,
+    "screen_lower_lum": 233.51,
+    "dial_top_edge_step": 44.21
+  },
+  "dark_paused": {
+    "header_title_max_lum": 237.72,
+    "dial_mean_lum": 43.4,
+    "dial_upper_lum": 45.81,
+    "key_face_lum": 43.73,
+    "coral_face_lum": 117.88,
+    "contact_shadow_lum": 20.35,
+    "lamp_pool_lum": 31.63,
+    "screen_lower_lum": 18.72,
+    "dial_top_edge_step": 19.34
+  },
+  "light_sheet": {
+    "full_lum_mean": 237.04,
+    "sheet_bg_lum": 238.8,
+    "panel_covers_header_bg": 242.86,
+    "list_row_bg_lum": 243.58,
+    "sheet_title_max_lum": 247.71,
+    "sheet_title_min_lum": 46.0
+  },
+  "dark_sheet": {
+    "full_lum_mean": 30.72,
+    "sheet_bg_lum": 25.12,
+    "panel_covers_header_bg": 35.14,
+    "list_row_bg_lum": 34.48,
+    "sheet_title_max_lum": 237.72,
+    "sheet_title_min_lum": 23.79
+  },
+  "light_subscribe": {
+    "full_lum_mean": 234.18,
+    "cover1_bg_lum": 230.01,
+    "cover3_bg_lum": 230.38,
+    "cover1_topleft_lum": 230.33,
+    "active_border_min": 144.17,
+    "grid_title_min": 46.0,
+    "grid_meta_min": 151.13
+  },
+  "light_subscribe_menu": {
+    "full_lum_mean": 234.26,
+    "menu_card_bg_lum": 246.92,
+    "menu_danger_min_lum": 119.19,
+    "cover1_topleft_lum": 230.33,
+    "grid_meta_min": 151.13
+  },
+  "light_action_menu": {
+    "full_lum_mean": 236.89,
+    "row_bg_lum": 243.53,
+    "menu_card_bg_lum": 246.72,
+    "menu_item_min_lum": 46.0,
+    "menu_danger_min_lum": 119.19
+  },
+  "dark_subscribe": {
+    "full_lum_mean": 33.19,
+    "cover1_bg_lum": 46.3,
+    "cover3_bg_lum": 47.03,
+    "grid_title_max": 237.72
+  },
+  "light_notes": {
+    "full_lum_mean": 199.43,
+    "notes_card_bg_lum": 246.92,
+    "notes_outside_lum": 94.74,
+    "notes_title_max_lum": 248.78,
+    "notes_title_min_lum": 46.0,
+    "notes_seg_thumb_lum": 59.26,
+    "notes_done_min_lum": 144.17
+  },
+  "radio_empty": {
+    "full_lum_mean": 33.55,
+    "radio_bg_lum": 24.09,
+    "radio_dial_lum": 41.96,
+    "radio_empty_title_max_lum": 163.51,
+    "radio_empty_cta_lum": 152.96
+  },
+  "dark_notes": {
+    "full_lum_mean": 31.69,
+    "notes_card_bg_lum": 34.65,
+    "notes_outside_lum": 17.38,
+    "notes_title_max_lum": 237.72,
+    "notes_title_min_lum": 22.79,
+    "notes_seg_thumb_lum": 225.64
+  }
+}

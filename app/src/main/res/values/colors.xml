@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  冷启动底色：与 NoiseBackground 顶部渐变（bgTop #F8F7F3 → bgMid #F4F3EF）在状态栏/顶栏
+  高度处（y≈15%）的插值 #F7F6F2 保持一致，避免窗口纯色切到首帧渐变时出现色阶断层。
+-->
+<resources>
+    <color name="splash_background">#F7F6F2</color>
+</resources>

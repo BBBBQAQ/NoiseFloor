@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色模式冷启动（Android 12 以下没有 SplashScreen API，直接显示 windowBackground）：避免白屏闪一下 -->
+<resources>
+    <style name="Theme.PocketFM" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
