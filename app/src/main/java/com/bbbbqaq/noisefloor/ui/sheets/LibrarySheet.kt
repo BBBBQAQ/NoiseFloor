@@ -236,8 +236,9 @@ fun LibrarySheet(
             SegmentedChoices(
                 options = tabs.indices.toList(),
                 selected = selectedTab,
-                selectedBg = palette.inkPrimary,
-                selectedText = palette.surfaceElev,
+                // 与主界面拨钮同一枚珊瑚强调色：选中态 = 珊瑚色薄片，而不是另起一套墨黑
+                selectedBg = palette.coral,
+                selectedText = Color(0xFFFDFAF7),
                 label = { tabs[it] },
                 onSelect = { selectedTab = it }
             )

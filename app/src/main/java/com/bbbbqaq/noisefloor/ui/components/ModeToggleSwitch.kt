@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -52,7 +53,8 @@ import kotlin.math.abs
  *    上壁内投影、下壁回光与上暗下亮的沿口描边，读作凹进去的槽。
  *  - 滑槽：整条保持彩色——圆钮左侧为调频的鼠尾草绿、右侧为播客的珊瑚，两色分界就压在圆钮下面，
  *    随圆钮一起推进：钮滑到哪，颜色边界跟到哪，滑过之处才换色（不是整条槽原地交叉淡入）。
- *    槽面保留竖向明暗、穹顶柔光、随钮移动的釉面柔光带、顶缘内阴影、底缘回光与左右内壁收暗。
+ *    两色都先向自身亮度灰收一档饱和度；槽面只保留横向均匀的竖向明暗与沿口阴影（顶缘内阴影、
+ *    底缘回光、内壁窄收暗），不叠局部高光斑，整条色带读起来均匀、不花。
  *  - 圆钮：27dp 扁平盘面（浅色白瓷 / 深色石墨）。平直斜向渐变 + 左上偏置的宽柔光 + 下缘槽色映染，
  *    边缘一道细倒角亮暗弧（左上受光、右下背光、底缘槽色回光），只留盘面厚度不做球面鼓包；
  *    双层投影随速度拖尾、变软、抬升，按下收紧。
@@ -90,11 +92,11 @@ internal fun ModeToggleSwitch(
     }
     val motion = remember { MotionState() }
 
-    // —— 配色：浅色档明快、深色档沉郁但保留色相 ——
-    val podMid = palette.coral
-    val radMid = palette.sage
-    val podInk = if (dark) lerp(palette.coral, Color.White, 0.76f) else lerp(palette.coralDeep, Color.Black, 0.34f)
-    val radInk = if (dark) lerp(palette.sage, Color.White, 0.74f) else lerp(palette.sage, Color.Black, 0.44f)
+    // —— 配色：浅色档明快、深色档沉郁但保留色相；槽面整体降饱和一档，读起来更克制 ——
+    val podMid = desaturate(palette.coral, 0.16f)
+    val radMid = desaturate(palette.sage, 0.16f)
+    val podInk = if (dark) lerp(podMid, Color.White, 0.76f) else lerp(podMid, Color.Black, 0.40f)
+    val radInk = if (dark) lerp(radMid, Color.White, 0.74f) else lerp(radMid, Color.Black, 0.48f)
     // 圆钮下缘反光在两色之间经暖灰过渡，避免珊瑚直混绿发土
     val neutralMid = if (dark) Color(0xFF3D4147) else Color(0xFFCEC9C0)
 
@@ -312,15 +314,17 @@ internal fun ModeToggleSwitch(
                         )
                     )
                     clipPath(trackPath) {
+                        // 槽面只保留「圆柱体」式的竖向明暗与沿口阴影，去掉会形成竖向亮带的局部高光，
+                        // 让整条彩色缎带横向色度均匀，只在上缘压暗、下缘回光处读出凹槽的厚度
                         // 竖向明暗：上浅下深，给彩色塑面一点厚度
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = if (dark) 0.06f else 0.16f),
+                                    Color.White.copy(alpha = if (dark) 0.04f else 0.09f),
                                     Color.Transparent
                                 ),
                                 startY = inset,
-                                endY = inset + trackH * 0.46f
+                                endY = inset + trackH * 0.50f
                             ),
                             topLeft = Offset(inset, inset),
                             size = Size(span, trackH)
@@ -329,58 +333,39 @@ internal fun ModeToggleSwitch(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+                                    Color.Black.copy(alpha = if (dark) 0.14f else 0.07f)
                                 ),
-                                startY = inset + trackH * 0.54f,
+                                startY = inset + trackH * 0.56f,
                                 endY = h - inset
                             ),
                             topLeft = Offset(inset, inset),
                             size = Size(span, trackH)
                         )
-                        // 上表面柔和穹顶高光：塑面中上部微微鼓起受光（随主光略偏左）
-                        val domeX = w * 0.44f
-                        val domeY = inset + trackH * 0.32f
-                        scale(scaleX = 1f, scaleY = 0.62f, pivot = Offset(domeX, domeY)) {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = if (dark) 0.10f else 0.22f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(domeX, domeY),
-                                    radius = w * 0.44f
-                                ),
-                                topLeft = Offset(inset, inset),
-                                size = Size(span, trackH)
-                            )
-                        }
-                        // 随圆钮滑动的塑面柔光：圆钮右后侧露出的槽面被照亮，像釉面上滑过的一条竖向柔光带
-                        val glintX = knobCx + knobR * 0.92f
-                        val glintW = knobR * 1.25f
+                        // 上表面一层极淡的横向柔光（沿光从左上来）：整条缓缓变亮变暗，不聚成亮斑；
+                        // 铺满整条高度，避免只在半截叠加出现横向接缝
                         drawRect(
                             brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to Color.Transparent,
-                                    0.30f to Color.White.copy(alpha = if (dark) 0.11f else 0.15f),
-                                    0.60f to Color.White.copy(alpha = if (dark) 0.07f else 0.10f),
-                                    1.00f to Color.Transparent
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (dark) 0.05f else 0.08f),
+                                    Color.White.copy(alpha = if (dark) 0.02f else 0.03f),
+                                    Color.Transparent
                                 ),
-                                startX = glintX,
-                                endX = glintX + glintW
+                                startX = inset,
+                                endX = w - inset
                             ),
-                            topLeft = Offset(glintX, inset),
-                            size = Size(glintW, trackH)
+                            topLeft = Offset(inset, inset),
+                            size = Size(span, trackH)
                         )
                         // 顶缘内阴影：凹口上沿压在滑槽上的一圈暗边
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = if (dark) 0.50f else 0.24f),
-                                    Color.Black.copy(alpha = if (dark) 0.15f else 0.06f),
+                                    Color.Black.copy(alpha = if (dark) 0.42f else 0.18f),
+                                    Color.Black.copy(alpha = if (dark) 0.12f else 0.04f),
                                     Color.Transparent
                                 ),
                                 startY = inset,
-                                endY = inset + trackH * 0.48f
+                                endY = inset + trackH * 0.44f
                             ),
                             topLeft = Offset(inset, inset),
                             size = Size(span, trackH)
@@ -388,18 +373,18 @@ internal fun ModeToggleSwitch(
                         // 底缘反光：滑槽底壁接到凹口下沿的回光
                         drawRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.White.copy(alpha = if (dark) 0.07f else 0.11f)),
-                                startY = h - inset - trackH * 0.50f,
+                                colors = listOf(Color.Transparent, Color.White.copy(alpha = if (dark) 0.05f else 0.09f)),
+                                startY = h - inset - trackH * 0.46f,
                                 endY = h - inset
                             ),
                             topLeft = Offset(inset, inset),
                             size = Size(span, trackH)
                         )
-                        // 左右内壁收暗
-                        val wallW = trackH * 0.34f
+                        // 左右内壁收暗：只压最靠槽壁的一窄条，让槽面与凹口衔接自然
+                        val wallW = trackH * 0.24f
                         drawRect(
                             brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Black.copy(alpha = if (dark) 0.32f else 0.16f), Color.Transparent),
+                                colors = listOf(Color.Black.copy(alpha = if (dark) 0.16f else 0.08f), Color.Transparent),
                                 startX = inset,
                                 endX = inset + wallW
                             ),
@@ -408,25 +393,12 @@ internal fun ModeToggleSwitch(
                         )
                         drawRect(
                             brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.32f else 0.16f)),
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.16f else 0.08f)),
                                 startX = w - inset - wallW,
                                 endX = w - inset
                             ),
                             topLeft = Offset(w - inset - wallW, inset),
                             size = Size(wallW, trackH)
-                        )
-                        // 上表面薄薄一层抛光柔光
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (dark) 0.05f else 0.10f),
-                                    Color.White.copy(alpha = 0f)
-                                ),
-                                startY = inset + trackH * 0.08f,
-                                endY = inset + trackH * 0.64f
-                            ),
-                            topLeft = Offset(inset, inset),
-                            size = Size(span, trackH)
                         )
                     }
 
@@ -437,7 +409,7 @@ internal fun ModeToggleSwitch(
                                 brush = grainBrush,
                                 topLeft = Offset.Zero,
                                 size = Size(w, h),
-                                alpha = 0.42f
+                                alpha = 0.30f
                             )
                         }
                     }
@@ -668,4 +640,10 @@ private class MotionState {
 private fun blendThroughNeutral(a: Color, neutral: Color, b: Color, t: Float): Color {
     val tt = t.coerceIn(0f, 1f)
     return if (tt < 0.5f) lerp(a, neutral, tt * 2f) else lerp(neutral, b, (tt - 0.5f) * 2f)
+}
+
+/** 把颜色向自身亮度灰靠拢：降低饱和度，同时保留原有明度层次 */
+private fun desaturate(color: Color, amount: Float): Color {
+    val l = color.luminance()
+    return lerp(color, Color(l, l, l, color.alpha), amount.coerceIn(0f, 1f))
 }

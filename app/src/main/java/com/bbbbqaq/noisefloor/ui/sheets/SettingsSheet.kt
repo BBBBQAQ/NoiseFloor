@@ -170,7 +170,7 @@ fun SettingsSheet(
                         SegmentedChoices(
                             options = PresetCatalog.sleepOptions,
                             selected = settings.sleepTimerMinutes,
-                            selectedBg = palette.accentSoft,
+                            selectedBg = palette.coral,
                             selectedText = Color(0xFFFDFAF7),
                             label = { mins -> if (mins == null) "关" else "${mins}m" },
                             onSelect = { mins ->
@@ -188,7 +188,7 @@ fun SettingsSheet(
                         SegmentedChoices(
                             options = LeftKnobRole.entries,
                             selected = settings.leftKnobRole,
-                            selectedBg = palette.accentSoft,
+                            selectedBg = palette.coral,
                             selectedText = Color(0xFFFDFAF7),
                             label = { role -> role.displayTitle },
                             onSelect = { role -> onUpdateSettings(settings.copy(leftKnobRole = role)) }
@@ -282,7 +282,8 @@ fun SettingsSheet(
                 }
 
                 Spacer(modifier = Modifier.height(22.dp))
-                SheetFooter()
+                // 6. 关于 — 图标、名称、slogan、版本号（可检测更新）与项目地址
+                AboutSection()
             }
         }
     }
@@ -366,20 +367,22 @@ private fun SettingActionRow(
 }
 
 /**
- * Grouped settings card: a flat tinted plate with a hairline outline — no elevation, no
- * gradient. Sections become scannable blocks instead of one continuous run of rows.
+ * Grouped settings card: a shallow recessed plate in the same warm capsule material as the
+ * tuner header badges (light: warm ivory recess; dark: slightly lifted graphite), with a
+ * hairline outline — no elevation, no gradient. Sections become scannable blocks instead of
+ * one continuous run of rows, and stay in the same palette family as the main chassis.
  */
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalPocketPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(palette.surfaceElev)
+            .background(if (palette.isDark) palette.surfaceElev else palette.badgeBg)
             .border(
                 width = 0.65.dp,
-                color = palette.bezelOuterStroke.copy(alpha = if (palette.isDark) 0.30f else 0.20f),
+                color = palette.bezelOuterStroke.copy(alpha = if (palette.isDark) 0.30f else 0.22f),
                 shape = RoundedCornerShape(14.dp)
             )
             .padding(horizontal = 14.dp),
@@ -468,7 +471,7 @@ private fun TactileToggle(
         label = "toggleThumb"
     )
     val trackColor by animateColorAsState(
-        targetValue = if (checked) palette.accentSoft else palette.bgBottom,
+        targetValue = if (checked) palette.coral else palette.bgBottom,
         animationSpec = tween(PocketMotion.Medium, easing = PocketMotion.Standard),
         label = "toggleTrack"
     )
@@ -511,18 +514,4 @@ private fun TactileToggle(
                 .background(if (palette.isDark) Color(0xFFE4E1DA) else Color(0xFFFDFCF9))
         )
     }
-}
-
-@Composable
-private fun SheetFooter() {
-    val palette = LocalPocketPalette.current
-    Text(
-        text = "底噪FM · NOISE FLOOR · v0.3.0",
-        color = palette.inkMuted.copy(alpha = 0.78f),
-        fontSize = 10.5.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 1.4.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth()
-    )
 }

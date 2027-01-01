@@ -98,7 +98,7 @@ internal fun SheetHeader(title: String, onDismiss: () -> Unit) {
             )
             Text(
                 text = "完成",
-                color = palette.accentSoft,
+                color = palette.accentInk,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.4.sp,
