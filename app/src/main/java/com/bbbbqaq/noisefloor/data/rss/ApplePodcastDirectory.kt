@@ -233,7 +233,7 @@ object ApplePodcastDirectory {
             connectTimeout = 8_000
             readTimeout = 12_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "NoiseFloor/0.3 (Android)")
+            setRequestProperty("User-Agent", "NoiseFloor/1.0 (Android)")
             setRequestProperty("Accept", "application/json")
         }
         try {

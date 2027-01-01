@@ -1,8 +1,8 @@
 package com.bbbbqaq.noisefloor.data.rss
 
-import android.util.Xml
 import com.bbbbqaq.noisefloor.data.EpisodeChapter
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 import java.io.BufferedReader
 import java.io.Reader
 import java.net.URI
@@ -35,19 +35,23 @@ object RssFeedParser {
         val chapters: MutableList<EpisodeChapter> = mutableListOf(),
         var chaptersUrlRaw: String = ""
     ) {
-        fun build(): RssItem = RssItem(
-            guid = guid,
-            title = title,
-            description = description,
-            summary = summary,
-            pubDateMillis = parsePubDate(pubDateRaw),
-            audioUrl = audioUrl?.trim()?.takeIf { it.isNotEmpty() },
-            durationSec = parseDuration(durationRaw),
-            link = link,
-            artworkUrl = artworkUrl?.trim()?.takeIf { it.isNotEmpty() },
-            chapters = chapters.sortedBy { it.startSec }.distinctBy { it.startSec },
-            chaptersUrl = chaptersUrlRaw.trim().takeIf { it.isNotEmpty() }
-        )
+        fun build(): RssItem {
+            val directAudio = audioUrl?.trim()?.takeIf { it.isNotEmpty() }
+            val linkAudio = link.trim().takeIf { looksLikeAudioUrl(it) }
+            return RssItem(
+                guid = guid,
+                title = title,
+                description = description,
+                summary = summary,
+                pubDateMillis = parsePubDate(pubDateRaw),
+                audioUrl = directAudio ?: linkAudio,
+                durationSec = parseDuration(durationRaw),
+                link = link,
+                artworkUrl = artworkUrl?.trim()?.takeIf { it.isNotEmpty() },
+                chapters = chapters.sortedBy { it.startSec }.distinctBy { it.startSec },
+                chaptersUrl = chaptersUrlRaw.trim().takeIf { it.isNotEmpty() }
+            )
+        }
     }
 
     /** 只解析最新的若干条单集：订阅时不需要为上千条历史单集耗尽内存与时间 */
@@ -60,12 +64,10 @@ object RssFeedParser {
     @Throws(Exception::class)
     fun parse(reader: Reader, feedUrl: String): RssFeed {
         val buffered = if (reader is BufferedReader) reader else BufferedReader(reader)
-        // 跳过可能存在的 UTF-8 BOM
-        buffered.mark(1)
-        if (buffered.read() != 0xFEFF) buffered.reset()
-        val parser = Xml.newPullParser()
+        // 预处理：去掉 BOM/开头空白/非法控制字符，补全未声明的 HTML 实体与漏闭合的 CDATA
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-        parser.setInput(buffered)
+        parser.setInput(LenientXmlReader(buffered))
 
         var feedTitle = ""
         var feedAuthor = ""
@@ -73,6 +75,8 @@ object RssFeedParser {
         var feedArtwork: String? = null
         var insideChannelImage = false
         var insideItemImage = false
+        var insideAuthor = false
+        var insideOwner = false
         val items = mutableListOf<RssItem>()
         var inItem = false
         var current: ItemBuilder? = null
@@ -120,6 +124,23 @@ object RssFeedParser {
                             feedArtwork = href.trim()
                         }
                         insideChannelImage = true
+                    } else if (inItem && name == "content" && current?.audioUrl == null) {
+                        // MRSS: <media:content url="..." type="audio/mpeg"/>（部分平台只给 media:content 不给 enclosure）
+                        val url = parser.getAttributeValue(null, "url")
+                        val type = parser.getAttributeValue(null, "type").orEmpty()
+                        val medium = parser.getAttributeValue(null, "medium").orEmpty()
+                        if (!url.isNullOrBlank() && (
+                                type.startsWith("audio", ignoreCase = true) ||
+                                    medium.equals("audio", ignoreCase = true) ||
+                                    (type.isBlank() && looksLikeAudioUrl(url))
+                                )
+                        ) {
+                            current?.audioUrl = url
+                        }
+                    } else if (!inItem && name == "author") {
+                        insideAuthor = true
+                    } else if (!inItem && name == "owner") {
+                        insideOwner = true
                     } else if (name == "enclosure" || name == "link") {
                         val url = parser.getAttributeValue(null, "url")
                             ?: parser.getAttributeValue(null, "href")
@@ -167,9 +188,12 @@ object RssFeedParser {
                             "title" -> if (feedTitle.isBlank()) feedTitle = value
                             "description", "subtitle", "summary" -> if (feedDesc.isBlank()) feedDesc = value
                             "author", "managingeditor", "creator" -> if (feedAuthor.isBlank()) feedAuthor = value
+                            "name" -> if ((insideAuthor || insideOwner) && feedAuthor.isBlank()) feedAuthor = value
                             "url" -> if (insideChannelImage && feedArtwork.isNullOrBlank()) feedArtwork = value
                             "image" -> insideChannelImage = false
                         }
+                        if (name == "author") insideAuthor = false
+                        if (name == "owner") insideOwner = false
                     }
                     text.setLength(0)
                 }
@@ -200,6 +224,7 @@ object RssFeedParser {
             items = items.map { item ->
                 val cu = item.chaptersUrl
                 item.copy(
+                    audioUrl = resolveUrl(item.audioUrl, feedUrl) ?: item.audioUrl,
                     artworkUrl = resolveUrl(item.artworkUrl, feedUrl),
                     chaptersUrl = if (cu.isNullOrBlank()) cu else resolveUrl(cu, feedUrl)
                 )
@@ -275,20 +300,48 @@ object RssFeedParser {
     }
 }
 
+private val AUDIO_EXT = Regex("\\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|m4b)(\\?.*)?$", RegexOption.IGNORE_CASE)
+
+/** 地址（可带相对路径或查询串）是否指向音频文件 */
+private fun looksLikeAudioUrl(url: String): Boolean {
+    val u = url.trim()
+    if (u.isEmpty()) return false
+    return AUDIO_EXT.containsMatchIn(u.substringBefore('#'))
+}
+
+private val HTML_ENTITY = Regex("&(#\\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]{1,9});")
+private val NAMED_TEXT_ENTITIES: Map<String, String> = mapOf(
+    "nbsp" to " ", "ensp" to " ", "emsp" to " ", "thinsp" to " ", "amp" to "&", "lt" to "<",
+    "gt" to ">", "quot" to "\"", "apos" to "'", "mdash" to "—", "ndash" to "–", "hellip" to "…",
+    "ldquo" to "“", "rdquo" to "”", "lsquo" to "‘", "rsquo" to "’", "middot" to "·", "bull" to "•",
+    "copy" to "©", "reg" to "®", "trade" to "™", "times" to "×", "divide" to "÷", "deg" to "°",
+    "laquo" to "«", "raquo" to "»", "euro" to "€", "pound" to "£", "yen" to "¥", "sect" to "§",
+    "para" to "¶", "zwj" to "", "zwnj" to "", "lrm" to "", "rlm" to ""
+)
+
+/** 解码 HTML 数字实体与常见命名实体（未知实体保持原样） */
+private fun decodeHtmlEntities(input: String): String = HTML_ENTITY.replace(input) { m ->
+    val raw = m.groupValues[1]
+    if (raw.startsWith("#")) {
+        val code = if (raw.startsWith("#x") || raw.startsWith("#X")) raw.substring(2).toIntOrNull(16) else raw.substring(1).toIntOrNull()
+        if (code != null && code in 1..0x10FFFF && code !in 0xD800..0xDFFF) {
+            runCatching { String(Character.toChars(code)) }.getOrDefault(" ")
+        } else {
+            " "
+        }
+    } else {
+        NAMED_TEXT_ENTITIES[raw.lowercase()] ?: m.value
+    }
+}
+
 /** 粗略去除 HTML 标签与实体，用于把 RSS 描述转成纯文本摘要 */
 fun stripHtml(input: String): String {
     if (input.isBlank()) return ""
     var s = input.replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
-    s = s.replace(Regex("(?i)<br\\s*/?>|</p>|</div>"), "\n")
+    s = s.replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>|</h[1-6]>"), "\n")
     s = s.replace(Regex("<[^>]+>"), " ")
-    s = s.replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-    s = s.replace(Regex("[ \\t]+"), " ")
+    s = decodeHtmlEntities(s)
+    s = s.replace(Regex("[ \\t\\u00A0]+"), " ")
     s = s.replace(Regex("\\n\\s*\\n+"), "\n")
     return s.trim()
 }

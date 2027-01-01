@@ -7,68 +7,196 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParserException
+import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.MalformedURLException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
+import java.util.zip.GZIPInputStream
+import java.util.zip.InflaterInputStream
 
 /**
  * 订阅源抓取：使用系统 HttpURLConnection，避免为 RSS 再引入网络库。
- * 限制 2 MB 体积、8s 连接 / 12s 读取超时，跟随重定向；错误信息直接给出可展示的中文原因。
+ *
+ * 关键点：
+ *  - 自己跟随 301/302/303/307/308 重定向（含 http ↔ https 跨协议、相对 Location）。
+ *    系统 HttpURLConnection 默认不跟随跨协议跳转，大量 `http://` 老订阅源因此订阅失败。
+ *  - 显式声明 gzip 并自行解压，兼容只认 gzip 或强制 gzip 的 CDN。
+ *  - 编码按 BOM → HTTP 头 → XML 声明 的顺序识别，兼容 GBK/GB2312 订阅源。
+ *  - 拿到的是网页（HTML）时尝试自动发现页面里的 RSS / Atom 地址再抓取。
+ *  - 错误信息直接给出可展示的中文原因。
  */
 object RssFeedClient {
 
-    private const val CONNECT_TIMEOUT_MS = 8_000
-    private const val READ_TIMEOUT_MS = 15_000
+    private const val CONNECT_TIMEOUT_MS = 10_000
+    private const val READ_TIMEOUT_MS = 20_000
+    private const val MAX_REDIRECTS = 6
+    private const val MAX_DISCOVERY_HOPS = 2
+    private const val MAX_HTML_BYTES = 512 * 1024
+    private const val MAX_CHAPTER_BYTES = 512 * 1024
+    private const val USER_AGENT = "NoiseFloor/1.0 (Android)"
 
-    suspend fun fetch(feedUrl: String): Result<RssFeed> = withContext(Dispatchers.IO) {
+    private class Fetched(
+        val conn: HttpURLConnection,
+        val stream: InputStream,
+        val prefix: ByteArray,
+        val charset: java.nio.charset.Charset,
+        val contentType: String?,
+        val finalUrl: URL
+    )
+
+    suspend fun fetch(rawUrl: String): Result<RssFeed> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = URL(feedUrl)
-            if (url.protocol != "http" && url.protocol != "https") {
-                throw IOException("仅支持 http / https 订阅地址")
+            val inputUrl = FeedFetchSupport.normalizeFeedInput(rawUrl)
+            val url = FeedFetchSupport.parseHttpUrl(inputUrl)
+            val feed = fetchFeed(url, inputUrl, discoveryHops = 0)
+            if (feed.items.none { it.audioUrl?.startsWith("http") == true }) {
+                throw IOException("订阅源里没有可播放的音频单集")
             }
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "NoiseFloor/0.3 (Android)")
-                setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
-            }
-            try {
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    throw IOException(
-                        when (code) {
-                            401, 403 -> "订阅源拒绝访问（HTTP $code）"
-                            404 -> "订阅源不存在（HTTP 404）"
-                            else -> "订阅源返回错误（HTTP $code）"
-                        }
-                    )
-                }
-                // 流式解析：不整份读入内存，10 MB+ 的真实订阅源也可直接订阅
-                val charset = parseCharset(conn.contentType)
-                val feed = conn.inputStream.use { input ->
-                    InputStreamReader(input, charset).use { reader ->
-                        RssFeedParser.parse(reader, feedUrl)
+            // Podcasting 2.0 章节文件（<podcast:chapters url="...">）：只补抓最新几期，失败静默忽略
+            enrichJsonChapters(feed)
+        }.recoverCatching { err -> throw mapError(err) }
+    }
+
+    private suspend fun fetchFeed(url: URL, originalUrl: String, discoveryHops: Int): RssFeed {
+        val res = open(url)
+        try {
+            val head = String(res.prefix, res.charset)
+            if (FeedFetchSupport.looksLikeHtml(res.contentType, head)) {
+                // 用户贴的是网页地址：尝试从页面里找到 RSS / Atom 链接
+                if (discoveryHops >= MAX_DISCOVERY_HOPS) throw IOException("订阅源跳转次数过多")
+                val html = readLimitedText(res.stream, res.charset, MAX_HTML_BYTES)
+                val links = FeedFetchSupport.extractFeedLinks(html, res.finalUrl.toString())
+                if (links.isEmpty()) throw IOException("该地址是网页而不是 RSS 订阅源")
+                var lastError: IOException? = null
+                for (link in links.take(3)) {
+                    try {
+                        return fetchFeed(FeedFetchSupport.parseHttpUrl(link), originalUrl, discoveryHops + 1)
+                    } catch (e: IOException) {
+                        lastError = e
                     }
                 }
-                if (feed.items.none { it.audioUrl?.startsWith("http") == true }) {
-                    throw IOException("订阅源里没有可播放的音频单集")
-                }
-                // Podcasting 2.0 章节文件（<podcast:chapters url="...">）：只补抓最新几期，失败静默忽略
-                enrichJsonChapters(feed)
-            } finally {
-                conn.disconnect()
+                throw lastError ?: IOException("该地址是网页而不是 RSS 订阅源")
             }
-        }.recoverCatching { err ->
-            if (err is java.net.UnknownHostException) throw IOException("无法解析域名，请检查网络或地址拼写")
-            if (err is java.net.SocketTimeoutException) throw IOException("连接订阅源超时，请稍后重试")
-            if (err is java.net.ConnectException) throw IOException("无法连接到订阅服务器，请检查网络")
-            if (err is IllegalArgumentException && err.message?.contains("Malformed") == true) throw IOException("地址格式不正确")
-            if (err is java.io.FileNotFoundException) throw IOException("订阅源不存在（HTTP 404）")
-            if (err is org.xmlpull.v1.XmlPullParserException) throw IOException("订阅源不是有效的 RSS / XML 格式")
-            throw err
+            val feed = try {
+                InputStreamReader(res.stream, res.charset).use { reader ->
+                    RssFeedParser.parse(reader, res.finalUrl.toString())
+                }
+            } catch (e: SocketTimeoutException) {
+                throw IOException("连接订阅源超时，请稍后重试")
+            } catch (e: XmlPullParserException) {
+                throw IOException("订阅源不是有效的 RSS / XML 格式")
+            } catch (e: IllegalArgumentException) {
+                throw IOException(e.message?.takeIf { it.isNotBlank() } ?: "不是有效的 RSS 订阅源")
+            } catch (e: IOException) {
+                if (e.message?.any { it.code > 127 } == true) throw e
+                throw IOException("读取订阅源中断，请稍后重试")
+            }
+            // 对外仍用用户输入（归一化后）的地址作为订阅身份，刷新时重新走跳转；相对路径按最终地址补全
+            return feed.copy(feedUrl = originalUrl)
+        } finally {
+            runCatching { res.stream.close() }
+            runCatching { res.conn.disconnect() }
         }
+    }
+
+    /** 打开订阅地址并手动跟随重定向，返回解压后、带编码识别的字符流 */
+    private fun open(start: URL): Fetched {
+        var current = start
+        val visited = HashSet<String>()
+        var redirects = 0
+        while (true) {
+            if (!visited.add(current.toString())) throw IOException("订阅源重定向循环")
+            val conn = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty(
+                    "Accept",
+                    "application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, */*"
+                )
+                setRequestProperty("Accept-Encoding", "gzip")
+            }
+            val code = try {
+                conn.responseCode
+            } catch (e: IOException) {
+                conn.disconnect()
+                throw e
+            }
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) throw IOException(httpError(code))
+                if (++redirects > MAX_REDIRECTS) throw IOException("订阅源重定向次数过多")
+                val next = FeedFetchSupport.resolveLocation(current.toString(), location)
+                    ?: throw IOException(httpError(code))
+                current = FeedFetchSupport.parseHttpUrl(next)
+                continue
+            }
+            if (code !in 200..299) {
+                conn.disconnect()
+                throw IOException(httpError(code))
+            }
+            val encoding = conn.contentEncoding.orEmpty().lowercase()
+            var raw: InputStream = conn.inputStream
+            if (encoding.contains("gzip")) {
+                raw = GZIPInputStream(raw)
+            } else if (encoding.contains("deflate")) {
+                raw = InflaterInputStream(raw)
+            }
+            val buffered = BufferedInputStream(raw, 16 * 1024)
+            val head = ByteArray(2048)
+            var filled = 0
+            while (filled < head.size) {
+                val n = buffered.read(head, filled, head.size - filled)
+                if (n < 0) break
+                filled += n
+            }
+            val prefix = head.copyOf(filled)
+            val charset = FeedFetchSupport.detectCharset(conn.contentType, prefix)
+            val stream = java.io.SequenceInputStream(ByteArrayInputStream(prefix), buffered)
+            return Fetched(conn, stream, prefix, charset, conn.contentType, current)
+        }
+    }
+
+    private fun httpError(code: Int): String = when (code) {
+        401, 403 -> "订阅源拒绝访问（HTTP $code）"
+        404, 410 -> "订阅源不存在（HTTP $code）"
+        in 500..599 -> "订阅源服务器出错（HTTP $code）"
+        else -> "订阅源返回错误（HTTP $code）"
+    }
+
+    private fun mapError(err: Throwable): Throwable = when (err) {
+        is UnknownHostException -> IOException("无法解析域名，请检查网络或地址拼写")
+        is SocketTimeoutException -> IOException("连接订阅源超时，请稍后重试")
+        is java.net.ConnectException -> IOException("无法连接到订阅服务器，请检查网络")
+        is javax.net.ssl.SSLException -> IOException("与订阅源建立安全连接失败")
+        is MalformedURLException -> IOException("地址格式不正确，请检查订阅地址")
+        is java.io.FileNotFoundException -> IOException("订阅源不存在（HTTP 404）")
+        is XmlPullParserException -> IOException("订阅源不是有效的 RSS / XML 格式")
+        else -> err
+    }
+
+    private fun readLimitedText(input: InputStream, charset: java.nio.charset.Charset, maxBytes: Int): String {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (total < maxBytes) {
+            val want = minOf(buf.size, maxBytes - total)
+            val n = input.read(buf, 0, want)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            total += n
+        }
+        return String(out.toByteArray(), charset)
     }
 
     /** 抓取 <podcast:chapters> 指向的 JSON 章节文件并合并到对应单集；最多补 8 期，并发抓取，失败忽略 */
@@ -88,31 +216,9 @@ object RssFeedClient {
     }
 
     private fun fetchJsonChapters(url: String): List<EpisodeChapter> = runCatching {
-        val u = URL(url)
-        if (u.protocol != "http" && u.protocol != "https") return@runCatching emptyList()
-        val conn = (u.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5_000
-            readTimeout = 6_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "NoiseFloor/0.3 (Android)")
-            setRequestProperty("Accept", "application/json+chapters, application/json, */*")
-        }
+        val res = open(FeedFetchSupport.parseHttpUrl(url))
         try {
-            val code = conn.responseCode
-            if (code !in 200..299) return@runCatching emptyList()
-            val raw = conn.inputStream.use { input ->
-                val sb = StringBuilder()
-                val buf = CharArray(4096)
-                input.reader(Charsets.UTF_8).use { reader ->
-                    while (true) {
-                        val n = reader.read(buf)
-                        if (n <= 0) break
-                        sb.append(buf, 0, n)
-                        if (sb.length > 512 * 1024) break
-                    }
-                }
-                sb.toString()
-            }
+            val raw = readLimitedText(res.stream, res.charset, MAX_CHAPTER_BYTES)
             val arr = JSONObject(raw).optJSONArray("chapters") ?: return@runCatching emptyList()
             (0 until arr.length()).mapNotNull { i ->
                 val obj = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -122,15 +228,8 @@ object RssFeedClient {
                 EpisodeChapter(title = title.take(60), startSec = start.toInt())
             }.sortedBy { it.startSec }.distinctBy { it.startSec }.take(60)
         } finally {
-            conn.disconnect()
+            runCatching { res.stream.close() }
+            runCatching { res.conn.disconnect() }
         }
     }.getOrDefault(emptyList())
-
-    private fun parseCharset(contentType: String?): java.nio.charset.Charset {
-        val name = contentType
-            ?.let { Regex("charset=([^;]+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.getOrNull(1) }
-            ?.trim()?.trim('"')
-            ?: return Charsets.UTF_8
-        return runCatching { java.nio.charset.Charset.forName(name) }.getOrDefault(Charsets.UTF_8)
-    }
 }

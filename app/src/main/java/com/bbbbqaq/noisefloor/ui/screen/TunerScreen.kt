@@ -89,6 +89,7 @@ import com.bbbbqaq.noisefloor.data.rss.ApplePodcastDirectory
 import com.bbbbqaq.noisefloor.data.rss.DiscoverPodcast
 import com.bbbbqaq.noisefloor.data.rss.RefreshResult
 import com.bbbbqaq.noisefloor.data.rss.RssAddResult
+import com.bbbbqaq.noisefloor.data.rss.FeedFetchSupport
 import com.bbbbqaq.noisefloor.data.rss.RssFeedClient
 import com.bbbbqaq.noisefloor.data.rss.RssSubscriptionMapper
 import com.bbbbqaq.noisefloor.data.radio.RadioStation
@@ -913,9 +914,16 @@ fun TunerScreen(
         artworkUrl: String = "",
         summary: String = ""
     ): RssAddResult {
-        val url = rawUrl.trim()
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+        var url = FeedFetchSupport.normalizeFeedInput(rawUrl)
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
             return RssAddResult.Failure("请输入以 http:// 或 https:// 开头的 RSS 地址")
+        }
+        // 贴的是 Apple Podcasts 节目网页链接时，先用目录接口换成对应的 RSS 地址
+        FeedFetchSupport.applePodcastIdFromLink(url)?.let { appleId ->
+            val feedUrl = ApplePodcastDirectory.resolveFeedUrl(appleId).getOrElse { err ->
+                return RssAddResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法解析该 Apple Podcasts 链接")
+            }
+            url = feedUrl
         }
         val normalized = normalizeFeedUrl(url)
         if (normalized.isNotEmpty()) {
