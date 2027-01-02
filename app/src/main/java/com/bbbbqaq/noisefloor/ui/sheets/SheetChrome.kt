@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -318,6 +320,8 @@ enum class SidePanelEdge { Start, End }
  * 全屏侧滑菜单容器：整屏宽度的面板从屏幕边缘推入（长尾减速 300ms），退场沿同侧收回（240ms），
  * 背景同步淡入一层轻遮罩把主界面压暗；返回键由 [BackHandler] 接管，与面板可见性同步。
  * 面板内容自行绘制底色与安全区（通常为 MatteGrainSurface），容器只负责位移与遮罩。
+ * 容器在遮罩与内容层各注册了一处消费触摸的 pointerInput：面板可见时是真正的模态层，
+ * 空白处的点按 / 滑动不会穿透到底下的主界面（历史上会误触模式拨钮，把播客库点成电台库）。
  */
 @Composable
 internal fun FullScreenSidePanel(
@@ -338,6 +342,9 @@ internal fun FullScreenSidePanel(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = if (palette.isDark) 0.55f else 0.30f))
+                // 遮罩与内容层都必须吃掉触摸：没有 pointer input 的覆盖层不参与命中测试，
+                // 点按会穿透到底下的主界面（如模式拨钮），面板空白处的轻触会误触发主屏控件
+                .pointerInput(Unit) { detectTapGestures { } }
         )
     }
     AnimatedVisibility(
@@ -352,7 +359,11 @@ internal fun FullScreenSidePanel(
         ),
         modifier = Modifier.fillMaxSize()
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures { } }
+        ) {
             content()
         }
     }
