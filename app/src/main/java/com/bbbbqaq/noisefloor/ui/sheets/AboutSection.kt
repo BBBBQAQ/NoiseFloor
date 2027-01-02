@@ -236,8 +236,8 @@ private fun appVersionName(context: Context): String = runCatching {
         @Suppress("DEPRECATION")
         pm.getPackageInfo(context.packageName, 0)
     }
-    info.versionName?.takeIf { it.isNotBlank() } ?: "1.0.4"
-}.getOrDefault("1.0.4")
+    info.versionName?.takeIf { it.isNotBlank() } ?: "1.0.5"
+}.getOrDefault("1.0.5")
 
 private fun checkLatestRelease(currentVersion: String): UpdateState = runCatching {
     val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {

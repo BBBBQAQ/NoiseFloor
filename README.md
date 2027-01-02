@@ -16,7 +16,7 @@
 
 ## 下载
 
-安装包见 [Releases](https://github.com/BBBBQAQ/NoiseFloor/releases/latest)，或直接下载 [NoiseFloor-v1.0.4.apk](https://github.com/BBBBQAQ/NoiseFloor/releases/download/v1.0.4/NoiseFloor-v1.0.4.apk)。
+安装包见 [Releases](https://github.com/BBBBQAQ/NoiseFloor/releases/latest)，或直接下载 [NoiseFloor-v1.0.5.apk](https://github.com/BBBBQAQ/NoiseFloor/releases/download/v1.0.5/NoiseFloor-v1.0.5.apk)。
 
 Android 8.0 及以上，使用正式密钥签名。若此前装过 debug 签名版本，需要先卸载再安装。
 
