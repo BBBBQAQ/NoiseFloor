@@ -954,6 +954,13 @@ fun TunerScreen(
                 return RssAddResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法读取订阅源")
             }
         }
+        // 抓取后按最终订阅身份再去重一次（小宇宙单集链接会归一到所属节目页地址）
+        val finalKey = normalizeFeedUrl(feed.feedUrl)
+        if (finalKey.isNotEmpty()) {
+            shows.firstOrNull { normalizeFeedUrl(it.feedUrl) == finalKey }?.let { existing ->
+                return RssAddResult.Failure("已订阅「${existing.showName}」")
+            }
+        }
         val mapped = RssSubscriptionMapper.toShow(feed)
         if (mapped.episodes.isEmpty()) {
             return RssAddResult.Failure("订阅源里没有可播放的音频单集")
@@ -1073,15 +1080,27 @@ fun TunerScreen(
         val idx = shows.indexOfFirst { it.id == show.id }
         if (idx < 0) return RefreshResult.Failure("该订阅已不存在")
         val feed = RssFeedClient.fetch(feedUrl).getOrElse { err ->
-            return RefreshResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法读取订阅源")
+            // 早期通过小宇宙 feed.xyzfm.space 订阅的节目：该域名已被小宇宙关闭第三方访问，
+            // 用节目名在 Apple 播客目录里找回同一节目继续刷新（沿用原订阅地址，单集与收听状态不变）
+            if (FeedFetchSupport.isXiaoyuzhouFeed(feedUrl)) {
+                ApplePodcastCatalog.fetchFeedByName(show.showName, feedUrl).getOrElse {
+                    return RefreshResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法读取订阅源")
+                }
+            } else {
+                return RefreshResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法读取订阅源")
+            }
         }
         val mapped = RssSubscriptionMapper.toShow(feed)
         if (mapped.episodes.isEmpty()) return RefreshResult.Failure("订阅源里没有可播放的音频单集")
         val current = shows[idx]
         val existingById = current.episodes.associateBy { it.id }
-        // 以新抓取到的顺序为准（最新在前）：已有单集保留已听状态与期号，但标题/时长/简介/音频地址等元数据随源更新
+        val existingByAudio = current.episodes
+            .filter { !it.audioUrl.isNullOrBlank() }
+            .associateBy { it.audioUrl!! }
+        // 以新抓取到的顺序为准（最新在前）：已有单集保留已听状态与期号，但标题/时长/简介/音频地址等元数据随源更新。
+        // 单集 id 对不上时（如旧小宇宙订阅改用目录数据，guid 规则不同）按音频地址认回旧单集，保留原 id 与进度
         val merged = mapped.episodes.map { fresh ->
-            val old = existingById[fresh.id]
+            val old = existingById[fresh.id] ?: fresh.audioUrl?.let { existingByAudio[it] }
             if (old == null) fresh else old.copy(
                 episodeLabel = fresh.episodeLabel.ifBlank { old.episodeLabel },
                 title = fresh.title.ifBlank { old.title },

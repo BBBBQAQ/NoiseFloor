@@ -110,6 +110,22 @@ class ApplePodcastCatalogTest {
     }
 
     @Test
+    fun picksBestNameMatchFromDirectorySearch() {
+        val candidates = listOf(
+            DiscoverPodcast(collectionId = "1", name = "岩中花述·番外", artist = "A", genre = "文化"),
+            DiscoverPodcast(collectionId = "2", name = "岩中花述", artist = "B", genre = "文化"),
+            DiscoverPodcast(collectionId = "3", name = "岩中花述 精选", artist = "C", genre = "文化")
+        )
+        assertEquals("2", ApplePodcastCatalog.pickBestMatch(candidates, "岩中花述")?.collectionId)
+        assertEquals("2", ApplePodcastCatalog.pickBestMatch(candidates, " 岩中花述 ")?.collectionId)
+        assertEquals("1", ApplePodcastCatalog.pickBestMatch(candidates, "岩中花述·番外")?.collectionId)
+        // 无精确匹配时接受包含关系
+        assertEquals("3", ApplePodcastCatalog.pickBestMatch(candidates, "岩中花述 精选")?.collectionId)
+        assertNull(ApplePodcastCatalog.pickBestMatch(candidates, "完全无关的节目"))
+        assertNull(ApplePodcastCatalog.pickBestMatch(emptyList(), "岩中花述"))
+    }
+
+    @Test
     fun rejectsMalformedOrEmptyCatalogPayload() {
         val bad = runCatching { ApplePodcastCatalog.parseFeed("{\"resultCount\":0}", "1") }.exceptionOrNull()
         assertTrue(bad is IOException)

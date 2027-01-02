@@ -58,6 +58,10 @@ object RssFeedClient {
         ApplePodcastCatalog.collectionIdFromLookupUrl(normalizedInput)?.let { collectionId ->
             return@withContext ApplePodcastCatalog.fetchFeed(collectionId)
         }
+        // 小宇宙节目 / 单集网页链接：小宇宙 RSS 已关闭，直接解析公开网页里的节目与单集数据
+        if (XiaoyuzhouWeb.isXiaoyuzhouLink(normalizedInput)) {
+            return@withContext XiaoyuzhouWeb.fetchFeed(normalizedInput)
+        }
         runCatching {
             val inputUrl = normalizedInput
             val url = FeedFetchSupport.parseHttpUrl(inputUrl)

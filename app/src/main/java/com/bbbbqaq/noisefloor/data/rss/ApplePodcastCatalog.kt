@@ -71,6 +71,35 @@ object ApplePodcastCatalog {
         }.recoverCatching { err -> throw mapNetworkError(err) }
     }
 
+    /**
+     * 按节目名在 Apple 播客目录里精确匹配后取回单集数据。
+     * 用于旧订阅兜底：早期通过 feed.xyzfm.space 订阅的节目（feedUrl 仍是小宇宙地址）刷新失败时，
+     * 用节目名找回同一节目；返回的 feed 沿用原 [feedUrl] 作为身份，已有单集与收听状态不会错位。
+     */
+    suspend fun fetchFeedByName(name: String, feedUrl: String): Result<RssFeed> {
+        val query = name.trim()
+        if (query.isEmpty()) return Result.failure(IOException("节目名称为空"))
+        val candidates = ApplePodcastDirectory.search(query, limit = 15)
+            .getOrElse { return Result.failure(it) }
+        val match = pickBestMatch(candidates, query)
+            ?: return Result.failure(IOException("在 Apple 播客里没有找到「$query」"))
+        return fetchFeed(match.collectionId).map { it.copy(feedUrl = feedUrl) }
+    }
+
+    /** 目录搜索结果里挑出与节目名最匹配的一条：先精确相等，再包含关系（public 便于单元测试） */
+    fun pickBestMatch(candidates: List<DiscoverPodcast>, name: String): DiscoverPodcast? {
+        val target = normalizeTitle(name)
+        if (target.isEmpty()) return null
+        return candidates.firstOrNull { normalizeTitle(it.name) == target }
+            ?: candidates.firstOrNull {
+                val n = normalizeTitle(it.name)
+                n.isNotEmpty() && (n.contains(target) || target.contains(n))
+            }
+    }
+
+    private fun normalizeTitle(raw: String): String =
+        raw.lowercase().replace(Regex("[\\s\\p{Punct}·・，。！？：；“”‘’（）()【】\\[\\]《》]+"), "")
+
     /** 解析 lookup JSON（public 便于单元测试）：节目条目 + podcastEpisode 列表 → RssFeed */
     fun parseFeed(json: String, collectionId: String): RssFeed {
         val results = JSONObject(json).optJSONArray("results") ?: throw IOException("Apple 播客目录数据格式异常")
