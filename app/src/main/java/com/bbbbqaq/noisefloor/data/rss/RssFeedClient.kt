@@ -53,8 +53,13 @@ object RssFeedClient {
     )
 
     suspend fun fetch(rawUrl: String): Result<RssFeed> = withContext(Dispatchers.IO) {
+        val normalizedInput = FeedFetchSupport.normalizeFeedInput(rawUrl)
+        // 订阅源存的是 Apple 播客目录地址（小宇宙等托管源被限制时的替代数据源）：直接走目录取单集
+        ApplePodcastCatalog.collectionIdFromLookupUrl(normalizedInput)?.let { collectionId ->
+            return@withContext ApplePodcastCatalog.fetchFeed(collectionId)
+        }
         runCatching {
-            val inputUrl = FeedFetchSupport.normalizeFeedInput(rawUrl)
+            val inputUrl = normalizedInput
             val url = FeedFetchSupport.parseHttpUrl(inputUrl)
             val feed = fetchFeed(url, inputUrl, discoveryHops = 0)
             if (feed.items.none { it.audioUrl?.startsWith("http") == true }) {

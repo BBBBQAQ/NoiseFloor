@@ -41,8 +41,8 @@ android {
         applicationId = "com.bbbbqaq.noisefloor"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.0.2"
+        versionCode = 7
+        versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -144,7 +144,7 @@ dependencies {
 
     // 纯 Kotlin 逻辑的 JVM 单元测试（解析、缓存、频点与文案映射，无需模拟器）
     // 本机 Gradle 配置的 Maven 代理不可用，junit / hamcrest 以本地 jar 形式提供（app/libs）
-    testImplementation(fileTree("libs") { include("junit-4.13.2.jar", "hamcrest-core-1.3.jar") })
+    testImplementation(fileTree("libs") { include("junit-4.13.2.jar", "hamcrest-core-1.3.jar", "json-20240303.jar") })
     // 与 Android 运行时同源的 KXmlParser：让 RSS 解析器可以在 JVM 单元测试里直接跑真实订阅源
     testImplementation("net.sf.kxml:kxml2:2.3.0")
 }

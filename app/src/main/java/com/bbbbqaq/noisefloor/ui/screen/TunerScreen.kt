@@ -85,6 +85,7 @@ import com.bbbbqaq.noisefloor.data.backup.BackupSettings
 import com.bbbbqaq.noisefloor.data.backup.ImportMode
 import com.bbbbqaq.noisefloor.data.backup.ImportSummary
 import com.bbbbqaq.noisefloor.data.download.isDownloadableUrl
+import com.bbbbqaq.noisefloor.data.rss.ApplePodcastCatalog
 import com.bbbbqaq.noisefloor.data.rss.ApplePodcastDirectory
 import com.bbbbqaq.noisefloor.data.rss.DiscoverPodcast
 import com.bbbbqaq.noisefloor.data.rss.RefreshResult
@@ -909,30 +910,49 @@ fun TunerScreen(
     }
 
     // 任务 3：RSS 订阅全流程 —— 抓取解析 → 订阅进列表顶部并写入 Room → 按表盘规则自动落位
+    // 小宇宙等托管源对第三方关闭 RSS 时，用 Apple 播客目录数据替代（见 ApplePodcastCatalog）
     suspend fun addRssSubscription(
         rawUrl: String,
         artworkUrl: String = "",
-        summary: String = ""
+        summary: String = "",
+        appleIdHint: String? = null
     ): RssAddResult {
         var url = FeedFetchSupport.normalizeFeedInput(rawUrl)
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
             return RssAddResult.Failure("请输入以 http:// 或 https:// 开头的 RSS 地址")
         }
-        // 贴的是 Apple Podcasts 节目网页链接时，先用目录接口换成对应的 RSS 地址
-        FeedFetchSupport.applePodcastIdFromLink(url)?.let { appleId ->
-            val feedUrl = ApplePodcastDirectory.resolveFeedUrl(appleId).getOrElse { err ->
-                return RssAddResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法解析该 Apple Podcasts 链接")
-            }
-            url = feedUrl
+        // Apple 播客链接 / 发现页条目：记下节目 ID，RSS 读不到时改用 Apple 目录数据
+        val linkAppleId = FeedFetchSupport.applePodcastIdFromLink(url)
+        val appleId = linkAppleId ?: appleIdHint?.trim()?.takeIf { it.isNotEmpty() && it.all { c -> c.isDigit() } }
+        if (linkAppleId != null) {
+            // 贴的是 Apple Podcasts 节目网页链接：能取到 RSS 就优先用 RSS（内容最全），取不到再走目录数据
+            ApplePodcastDirectory.resolveFeedUrl(linkAppleId).getOrNull()?.let { url = it }
         }
-        val normalized = normalizeFeedUrl(url)
-        if (normalized.isNotEmpty()) {
-            shows.firstOrNull { normalizeFeedUrl(it.feedUrl) == normalized }?.let { existing ->
-                return RssAddResult.Failure("已订阅「${existing.showName}」")
-            }
+        // 去重：输入地址、对应的 Apple 目录地址任一已订阅都算重复
+        val normalizedKeys = listOfNotNull(
+            normalizeFeedUrl(url).takeIf { it.isNotEmpty() },
+            appleId?.let { normalizeFeedUrl(ApplePodcastCatalog.lookupUrl(it)) }
+        )
+        shows.firstOrNull { s ->
+            val key = normalizeFeedUrl(s.feedUrl)
+            key.isNotEmpty() && normalizedKeys.any { it == key }
+        }?.let { existing ->
+            return RssAddResult.Failure("已订阅「${existing.showName}」")
         }
         val feed = RssFeedClient.fetch(url).getOrElse { err ->
-            return RssAddResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法读取订阅源")
+            if (appleId != null) {
+                ApplePodcastCatalog.fetchFeed(appleId).getOrElse { catalogErr ->
+                    return RssAddResult.Failure(
+                        catalogErr.message?.takeIf { it.isNotBlank() } ?: (err.message ?: "无法读取订阅源")
+                    )
+                }
+            } else if (FeedFetchSupport.isXiaoyuzhouFeed(url)) {
+                return RssAddResult.Failure(
+                    "小宇宙已限制第三方客户端读取 RSS。请在「发现」页搜索节目名订阅，或粘贴该节目的 Apple Podcasts 链接"
+                )
+            } else {
+                return RssAddResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法读取订阅源")
+            }
         }
         val mapped = RssSubscriptionMapper.toShow(feed)
         if (mapped.episodes.isEmpty()) {
@@ -962,17 +982,17 @@ fun TunerScreen(
         return RssAddResult.Success(show, frequency)
     }
 
-    // 任务 3 补充：从 Apple Podcasts 推荐页订阅 —— 榜单条目先用 lookup 补全 RSS 地址与封面/简介，再走同一订阅管线
+    // 任务 3 补充：从 Apple Podcasts 推荐页订阅 —— 榜单条目先用 lookup 补全 RSS 地址与封面/简介，再走同一订阅管线；
+    // 小宇宙托管源（feed.xyzfm.space）读不到时自动改用目录里的单集数据
     suspend fun subscribeFromDirectory(item: DiscoverPodcast): RssAddResult {
         val needsDetail = item.feedUrl == null || item.artworkUrl.isBlank() || item.summary.isBlank()
         val detailed = if (needsDetail) ApplePodcastDirectory.details(item.collectionId).getOrNull() else null
-        val feedUrl = item.feedUrl ?: detailed?.feedUrl ?: ApplePodcastDirectory.resolveFeedUrl(item.collectionId).getOrElse { err ->
-            return RssAddResult.Failure(err.message?.takeIf { it.isNotBlank() } ?: "无法解析该节目的 RSS 地址")
-        }
+        val feedUrl = item.feedUrl ?: detailed?.feedUrl ?: ApplePodcastCatalog.lookupUrl(item.collectionId)
         return addRssSubscription(
             rawUrl = feedUrl,
             artworkUrl = item.artworkUrl.ifBlank { detailed?.artworkUrl.orEmpty() },
-            summary = item.summary.ifBlank { detailed?.summary.orEmpty() }
+            summary = item.summary.ifBlank { detailed?.summary.orEmpty() },
+            appleIdHint = item.collectionId
         )
     }
 

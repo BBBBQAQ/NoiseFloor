@@ -107,6 +107,16 @@ class FeedFetchSupportTest {
     }
 
     @Test
+    fun detectsXiaoyuzhouHostedFeeds() {
+        assertTrue(FeedFetchSupport.isXiaoyuzhouFeed("https://feed.xyzfm.space/wmnkvmrpwuww"))
+        assertTrue(FeedFetchSupport.isXiaoyuzhouFeed("http://feed.xyzfm.space/abc123"))
+        assertTrue(FeedFetchSupport.isXiaoyuzhouFeed("feed://rss.xyzfm.space/abc"))
+        assertFalse(FeedFetchSupport.isXiaoyuzhouFeed("https://feeds.example.com/a.xml"))
+        assertFalse(FeedFetchSupport.isXiaoyuzhouFeed("https://notxyzfm.space.example.com/a"))
+        assertFalse(FeedFetchSupport.isXiaoyuzhouFeed(""))
+    }
+
+    @Test
     fun extractsApplePodcastIdFromPageLinks() {
         assertEquals("1573189055", FeedFetchSupport.applePodcastIdFromLink("https://podcasts.apple.com/cn/podcast/声动早咖啡/id1573189055"))
         assertEquals("1455784513", FeedFetchSupport.applePodcastIdFromLink("https://podcasts.apple.com/cn/podcast/id1455784513?l=en"))

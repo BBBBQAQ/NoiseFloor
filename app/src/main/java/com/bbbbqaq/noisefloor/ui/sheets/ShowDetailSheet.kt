@@ -68,7 +68,10 @@ fun ShowDetailSheet(
     val palette = LocalPocketPalette.current
     val downloadStates by downloadStatesFlow.collectAsState()
     val sourceHost = show.feedUrl?.let { url ->
-        runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: url
+        // Apple 播客目录来源的订阅存的是 lookup 地址，展示成更易懂的来源名
+        com.bbbbqaq.noisefloor.data.rss.ApplePodcastCatalog.collectionIdFromLookupUrl(url)?.let { "Apple Podcasts" }
+            ?: runCatching { URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: url
     }.orEmpty()
 
     PocketDialog(onDismissRequest = onDismiss) { animateClose ->

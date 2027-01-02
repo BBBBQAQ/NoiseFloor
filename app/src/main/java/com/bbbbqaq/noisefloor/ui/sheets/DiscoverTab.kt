@@ -72,6 +72,7 @@ import com.bbbbqaq.noisefloor.data.formatFreq
 import com.bbbbqaq.noisefloor.data.formatTime
 import com.bbbbqaq.noisefloor.data.rss.ApplePodcastDirectory
 import com.bbbbqaq.noisefloor.data.rss.DiscoverPodcast
+import com.bbbbqaq.noisefloor.data.rss.ApplePodcastCatalog
 import com.bbbbqaq.noisefloor.data.rss.RssAddResult
 import com.bbbbqaq.noisefloor.data.radio.RadioBrowserClient
 import com.bbbbqaq.noisefloor.data.radio.RadioStation
@@ -307,7 +308,11 @@ internal fun ColumnScope.DiscoverTab(
                 LazyColumn(modifier = Modifier.weight(1f)) {
                     items(items, key = { "discover_${it.collectionId}" }) { item ->
                         val subscribedShow = allShows.firstOrNull { show ->
-                            show.feedUrl != null && (show.feedUrl == item.feedUrl || show.showName == item.name)
+                            show.feedUrl != null && (
+                                show.feedUrl == item.feedUrl ||
+                                    show.feedUrl == ApplePodcastCatalog.lookupUrl(item.collectionId) ||
+                                    show.showName == item.name
+                                )
                         }
                         val isSubscribing = subscribingId == item.collectionId
                         Row(
@@ -421,7 +426,11 @@ internal fun ColumnScope.DiscoverTab(
 
     detailItem?.let { selected ->
         val subscribed = allShows.any { show ->
-            show.feedUrl != null && (show.feedUrl == selected.feedUrl || show.showName == selected.name)
+            show.feedUrl != null && (
+                show.feedUrl == selected.feedUrl ||
+                    show.feedUrl == ApplePodcastCatalog.lookupUrl(selected.collectionId) ||
+                    show.showName == selected.name
+                )
         }
         DiscoverDetailDialog(
             initial = selected,

@@ -164,6 +164,12 @@ object FeedFetchSupport {
         return out.toList()
     }
 
+    /** 是否是小宇宙托管的订阅源（feed.xyzfm.space）；该域名已对第三方客户端启用 IP 白名单 */
+    fun isXiaoyuzhouFeed(url: String): Boolean {
+        val host = runCatching { URL(normalizeFeedInput(url)).host }.getOrNull()?.lowercase().orEmpty()
+        return host == "feed.xyzfm.space" || host.endsWith(".xyzfm.space")
+    }
+
     /** 识别 Apple Podcasts 节目网页链接（podcasts.apple.com/.../id123456）里的数字 ID */
     fun applePodcastIdFromLink(url: String): String? {
         val m = Regex(
